@@ -1473,9 +1473,14 @@ html.perf-minimal *, html.perf-minimal *::before, html.perf-minimal *::after { a
                     <h1 id="movieTitle">Elvis 56' Documentary</h1>
                     <div id="movieMeta" style="color: var(--text-muted); margin-top: 4px; font-size: 0.85rem;">1987 • Документальный</div>
                 </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="lang-switch-btn" id="shareBtn" onclick="playAestheticSound('tap'); copyMovieLink();">
+                    <i class="fa-solid fa-link"></i> <span id="shareBtnLabel">Копировать ссылку</span>
+                </button>
                 <button class="lang-switch-btn" id="favToggleBtn" onclick="playAestheticSound(favorites.includes(currentMovieId) ? 'unfav' : 'fav'); toggleFavoriteCurrent();">
                     <i class="fa-regular fa-bookmark"></i> <span id="favBtnLabel">В избранное</span>
                 </button>
+                </div>
             </div>
 
             <div class="movie-extra-meta" id="movieExtraMeta" hidden></div>
@@ -3822,6 +3827,7 @@ html.perf-minimal *, html.perf-minimal *::before, html.perf-minimal *::after { a
             if (movies === defaultMovies) defaultMovies.forEach(m => movieFull.add(m.id));
             refreshCurrentSection();
             updateFavBadge();
+            try { wxStartRouter(); } catch (e) { console.error(e); }
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -4374,6 +4380,7 @@ html.perf-minimal *, html.perf-minimal *::before, html.perf-minimal *::after { a
             pauseBgMusicForFilm();
 
             currentMovieId = id;
+            wxSyncHash();
             activeEpisodeIndex = 0;
             
             const catView = document.getElementById('catalogView');
@@ -4407,6 +4414,7 @@ html.perf-minimal *, html.perf-minimal *::before, html.perf-minimal *::after { a
             if (cleanTitle) cleanTitle.innerText = activeTitle;
             if (mDesc) mDesc.innerText = activeDesc;
             try { renderMovieShots(movie); } catch (e) { console.error(e); }
+            try { wxOnMovieOpened(movie); } catch (e) { console.error(e); }
             if (mMeta) mMeta.innerText = `${releaseDateLabel(movie)} • ${categoryLabel}`;
 
             if (movie.category === 'series' && movie.episodes && movie.episodes.length > 0) {
@@ -4470,6 +4478,8 @@ html.perf-minimal *, html.perf-minimal *::before, html.perf-minimal *::after { a
             if (detView) detView.style.display = 'none';
             if (catView) catView.style.display = 'block';
             currentMovieId = null;
+            if (!enteringMusic) wxSyncHash();
+            document.title = WX_BASE_TITLE;
 
             // Возобновляем фоновую музыку сайта после закрытия фильма
             resumeBgMusicAfterFilm();
@@ -4485,6 +4495,7 @@ html.perf-minimal *, html.perf-minimal *::before, html.perf-minimal *::after { a
                 setActiveSection(previous);
             }
             renderCatalog(filteredCatalog());
+            wxSyncSoon();
         }
 
         function toggleFavoriteCurrent() {
@@ -4514,6 +4525,7 @@ html.perf-minimal *, html.perf-minimal *::before, html.perf-minimal *::after { a
             showCatalog('all');
             setActiveSection('favorites');
             renderCatalog(filteredCatalog());
+            wxSyncHash();
         }
 
         async function openAdminModal() { 
@@ -5310,6 +5322,7 @@ function showMusic() {
     bgMusicSectionOpen = true;
     syncBgMusicState();
     translateMusicUI(); renderMusicAlbums();
+    wxSyncHash();
 }
 function stopAlbum(resume=true) {
     document.getElementById('musicEmbed').replaceChildren();
@@ -5835,6 +5848,86 @@ document.addEventListener('touchend', function (e) {
     var dx = e.changedTouches[0].clientX - shotTouchX; shotTouchX = null;
     if (Math.abs(dx) > 50) stepShot(dx < 0 ? 1 : -1);
 }, { passive: true });
+</script>
+<script id="wx-router-v1">
+/* Ссылки: #movie=ID (фильм), #movies / #series / #favorites / #music (разделы), &q=текст (поиск), пример: #series&q=elvis */
+var WX_BASE_TITLE = document.title, wxRouteReady = false, wxSyncTimer = 0;
+var WX_SECTIONS = { movies: 'movie', movie: 'movie', series: 'series', favorites: 'favorites', music: 'music', all: 'all', home: 'all' };
+var WX_SECTION_HASH = { movie: 'movies', series: 'series', favorites: 'favorites', music: 'music' };
+function wxParseHash() {
+    var h = location.hash.replace(/^#/, ''), o = {};
+    if (!h) return o;
+    h.split('&').forEach(function (part, i) {
+        var k = part.indexOf('=');
+        if (k < 0) { if (i === 0) o.section = part.toLowerCase(); return; }
+        var key = part.slice(0, k), val = part.slice(k + 1);
+        try { val = decodeURIComponent(val); } catch (e) {}
+        o[key] = val;
+    });
+    return o;
+}
+function wxDesiredHash() {
+    if (currentMovieId) return '#movie=' + encodeURIComponent(currentMovieId);
+    var parts = [], sec = WX_SECTION_HASH[currentSection];
+    if (sec) parts.push(sec);
+    var inp = document.getElementById('searchInput'), q = inp ? String(inp.value || '').trim() : '';
+    if (q && currentSection !== 'music') parts.push('q=' + encodeURIComponent(q));
+    return parts.length ? '#' + parts.join('&') : '';
+}
+function wxSyncHash() {
+    if (!wxRouteReady) return;
+    var want = wxDesiredHash(), cur = location.hash;
+    if (want === cur) return;
+    if (want.indexOf('#movie=') === 0 && cur.indexOf('#movie=') !== 0) { location.hash = want; return; } // новая запись истории: «Назад» вернёт в список
+    try { history.replaceState(null, '', location.pathname + location.search + want); } catch (e) { location.hash = want; }
+}
+function wxSyncSoon() { clearTimeout(wxSyncTimer); wxSyncTimer = setTimeout(wxSyncHash, 350); }
+function wxApplyHash() {
+    var o = wxParseHash();
+    if (o.movie) {
+        if (o.movie !== currentMovieId && movies.some(function (m) { return m.id === o.movie; })) openMovie(o.movie);
+        return;
+    }
+    var sec = WX_SECTIONS[o.section || ''] || 'all', q = o.q || '';
+    var inp = document.getElementById('searchInput');
+    if (inp && inp.value !== q) inp.value = q;
+    var detOpen = document.getElementById('detailView').style.display === 'block', nav = true;
+    if (sec === 'music') { if (currentSection !== 'music' || detOpen) showMusic(); else nav = false; }
+    else if (sec === 'favorites') { if (currentSection !== 'favorites' || detOpen) showFavorites(); else nav = false; }
+    else { if (currentSection !== sec || detOpen) showCatalog(sec); else nav = false; }
+    if (!nav && sec !== 'music') handleSearch();
+}
+function wxOnMovieOpened(movie) {
+    var t = locText(movie.title);
+    document.title = t ? t + ' — ' + WX_BASE_TITLE : WX_BASE_TITLE;
+    var sl = document.getElementById('shareBtnLabel');
+    if (sl) sl.textContent = currentLang === 'en' ? 'Copy link' : 'Копировать ссылку';
+}
+function wxStartRouter() {
+    wxRouteReady = true;
+    var o = wxParseHash();
+    if (o.movie && !movies.some(function (m) { return m.id === o.movie; })) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} return; }
+    if (location.hash) wxApplyHash();
+}
+window.addEventListener('hashchange', function () { if (wxRouteReady) wxApplyHash(); });
+function copyMovieLink() {
+    var id = currentMovieId; if (!id) return;
+    var url = location.href.split('#')[0] + '#movie=' + encodeURIComponent(id);
+    var en = currentLang === 'en', lab = document.getElementById('shareBtnLabel');
+    function done(ok) {
+        if (!lab) return;
+        lab.textContent = ok ? (en ? 'Link copied!' : 'Ссылка скопирована!') : (en ? 'Copy failed' : 'Не удалось скопировать');
+        setTimeout(function () { lab.textContent = en ? 'Copy link' : 'Копировать ссылку'; }, 1800);
+    }
+    function fallback() {
+        var t = document.createElement('textarea'); t.value = url; t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select();
+        var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(t); done(ok);
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(function () { done(true); }, fallback);
+    else fallback();
+}
 </script>
 <script id="wx-perf-live-v1">
 /* При смене режима эффектов на лету включаем/выключаем фоновое видео и праздничный канвас */
