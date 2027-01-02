@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Реставрация Записей | Сохраните Воспоминания</title>
+    <link rel="icon" href="data:,">
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --text-color: #ffffff;
+            --accent-color: #3b82f6;
+            --secondary-text: #888888;
+            --card-bg: #1a1a1a;
+            --admin-bg: #2d2d2d;
+            --danger: #e53e3e;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        header {
+            padding: 20px 0;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: var(--accent-color);
+            letter-spacing: -0.5px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        nav a {
+            color: var(--secondary-text);
+            margin-left: 20px;
+            text-decoration: none;
+            font-size: 0.9rem;
+        }
+
+        #adminTrigger {
+            display: none;
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: var(--accent-color);
+            color: var(--bg-color);
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        #adminTrigger.visible {
+            display: block;
+        }
+
+        .hero {
+            padding: 100px 0;
+            text-align: left;
+        }
+
+        .hero h1 {
+            font-size: 3.5rem;
+            line-height: 1.1;
+            font-weight: 800;
+            margin-bottom: 20px;
+            letter-spacing: -1.5px;
+        }
+
+        .hero p {
+            font-size: 1.25rem;
+            color: var(--secondary-text);
+            max-width: 600px;
+            margin-bottom: 40px;
+        }
+
+        .announcement-block {
+            background: var(--card-bg);
+            padding: 40px;
+            margin: 40px 0;
+            border-radius: 12px;
+            border: 1px solid #333;
+            text-align: center;
+        }
+
+        .announcement-block h2 {
+            color: var(--accent-color);
+            margin-bottom: 15px;
+            font-size: 2rem;
+        }
+
+        .announcement-block p {
+            color: var(--secondary-text);
+            margin-bottom: 20px;
+        }
+
+        .announcement-block a {
+            background: var(--accent-color);
+            color: var(--bg-color);
+            padding: 10px 20px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        #adminPanel {
+            display: none;
+            padding: 40px 0;
+            background: var(--admin-bg);
+            margin: 40px 0;
+            border-radius: 12px;
+            border: 1px solid #333;
+        }
+
+        #adminPanel.visible {
+            display: block;
+        }
+
+        #adminPanel h2 {
+            margin-bottom: 20px;
+            color: var(--accent-color);
+        }
+
+        #adminPanel input,
+        #adminPanel textarea {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #555;
+            background: #000;
+            color: #fff;
+            border-radius: 6px;
+        }
+
+        #adminPanel button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-right: 10px;
+        }
+
+        .btn-publish {
+            background: var(--accent-color);
+            color: var(--bg-color);
+        }
+
+        .btn-logout {
+            background: var(--danger);
+            color: #fff;
+        }
+
+        #loginForm {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--admin-bg);
+            padding: 30px;
+            border-radius: 12px;
+            border: 1px solid #555;
+            z-index: 2000;
+            width: 320px;
+        }
+
+        #loginForm.visible {
+            display: block;
+        }
+
+        #loginForm h3 {
+            margin-bottom: 15px;
+            color: var(--accent-color);
+        }
+
+        #loginForm input {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0;
+            border: 1px solid #555;
+            background: #000;
+            color: #fff;
+            border-radius: 6px;
+        }
+
+        #loginForm button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 10px;
+            background: var(--accent-color);
+            color: var(--bg-color);
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 1500;
+        }
+
+        .overlay.visible {
+            display: block;
+        }
+
+        .services {
+            padding: 80px 0;
+        }
+
+        .service-card {
+            background: var(--card-bg);
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 12px;
+            border: 1px solid #333;
+        }
+
+        .service-card h3 {
+            margin-bottom: 10px;
+            color: var(--accent-color);
+        }
+
+        #statusMsg {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: var(--accent-color);
+        }
+
+        footer {
+            padding: 40px 0;
+            border-top: 1px solid #333;
+            text-align: center;
+            color: var(--secondary-text);
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            .hero h1 { font-size: 2.5rem; }
+            .announcement-block { margin: 20px 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <div class="logo" id="logoTrigger">MemoriaRestore</div>
+            <nav>
+                <a href="#services">Услуги</a>
+                <a href="#">Контакты</a>
+            </nav>
+        </header>
+
+        <button id="adminTrigger">Админка</button>
+
+        <section class="hero">
+            <h1>Вернем жизнь вашим<br>воспоминаниям.</h1>
+            <p>
+                Оцифровка и восстановление записей с VHS, пленки и кассет онлайн. 
+                Работаю как любитель, но с душой. Если работа окажется слишком сложной для восстановления, деньги не будут взяты.
+            </p>
+        </section>
+
+        <section id="announcementArea"></section>
+
+        <section id="adminPanel" class="container">
+            <h2>Админ-панель</h2>
+            <p style="color: var(--secondary-text); margin-bottom: 15px;">Добавьте новое объявление:</p>
+            <input id="annTitle" type="text" placeholder="Заголовок (например: Восстановление пленки 8mm)">
+            <textarea id="annContent" rows="4" placeholder="Текст объявления..."></textarea>
+            <button class="btn-publish" onclick="publishAnnouncement()">Опубликовать</button>
+            <button class="btn-logout" onclick="logout()">Выйти</button>
+            <p id="statusMsg"></p>
+        </section>
+
+        <section id="services" class="services">
+            <h2>Наши услуги</h2>
+            
+            <div class="service-card">
+                <h3>Восстановление пленки 8mm/16mm</h3>
+                <p>Переводим ваши старые пленки в цифровой формат с улучшением изображения.</p>
+            </div>
+
+            <div class="service-card">
+                <h3>Восстановление VHS</h3>
+                <p>Чистим и переводим видеокассеты, убираем шум и помехи.</p>
+            </div>
+
+            <div class="service-card">
+                <h3>Восстановление с помощью ИИ</h3>
+                <p>Улучшаем качество старых записей с помощью нейросетей: повышение разрешения, удаление шумов.</p>
+            </div>
+        </section>
+
+        <footer>
+            <p>Телефон: +7 (999) 000-00-00 &bull; Email: info@memoria.ru</p>
+            <p>&copy; 2023 MemoriaRestore. Все права защищены.</p>
+        </footer>
+    </div>
+
+    <div class="overlay" id="overlay"></div>
+    <div id="loginForm">
+        <h3>Вход в админку</h3>
+        <input type="email" id="loginEmail" placeholder="Email">
+        <input type="password" id="loginPassword" placeholder="Пароль">
+        <button onclick="login()">Войти</button>
+        <button onclick="closeLogin()" style="background: #555; color: #fff; margin-top: 5px;">Отмена</button>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        const SUPABASE_URL = 'https://aehfjkycxlmtmppqcnyt.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable__0KLUsy3OfKBLUF330e7QQ_U-OTVk0P';
+
+        // Инициализация без конфликта имён
+        const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+            : null;
+
+        if (!supabaseClient) {
+            console.error('Supabase SDK не загрузился или неверная конфигурация');
+        } else {
+            window.supabaseClient = supabaseClient;
+        }
+
+        const logo = document.getElementById('logoTrigger');
+        const adminTrigger = document.getElementById('adminTrigger');
+        const adminPanel = document.getElementById('adminPanel');
+        const overlay = document.getElementById('overlay');
+        const loginForm = document.getElementById('loginForm');
+        const annTitle = document.getElementById('annTitle');
+        const annContent = document.getElementById('annContent');
+        const statusMsg = document.getElementById('statusMsg');
+        const announcementArea = document.getElementById('announcementArea');
+
+        let clickCount = 0;
+        let clickTimer = null;
+
+        logo.addEventListener('click', () => {
+            clickCount++;
+            clearTimeout(clickTimer);
+            clickTimer = setTimeout(() => { clickCount = 0; }, 800);
+
+            if (clickCount >= 3) {
+                clickCount = 0;
+                adminTrigger.classList.add('visible');
+                adminTrigger.onclick = () => {
+                    checkAuth();
+                };
+            }
+        });
+
+        async function checkAuth() {
+            if (!supabaseClient) return;
+            const { data: { user } } = await supabaseClient.auth.getUser();
+            if (user) {
+                adminPanel.classList.add('visible');
+                adminTrigger.style.display = 'none';
+            } else {
+                overlay.classList.add('visible');
+                loginForm.classList.add('visible');
+            }
+        }
+
+        async function login() {
+            if (!supabaseClient) {
+                alert('Supabase не инициализирован');
+                return;
+            }
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+
+            const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+            if (error) {
+                alert('Ошибка входа: ' + error.message);
+            } else {
+                overlay.classList.remove('visible');
+                loginForm.classList.remove('visible');
+                adminPanel.classList.add('visible');
+                adminTrigger.style.display = 'none';
+                loadAnnouncements();
+            }
+        }
+
+        function closeLogin() {
+            overlay.classList.remove('visible');
+            loginForm.classList.remove('visible');
+        }
+
+        async function logout() {
+            if (supabaseClient) await supabaseClient.auth.signOut();
+            adminPanel.classList.remove('visible');
+            adminTrigger.classList.remove('visible');
+            adminTrigger.style.display = '';
+        }
+
+        async function publishAnnouncement() {
+            if (!annTitle.value || !annContent.value) {
+                alert('Заполните все поля!');
+                return;
+            }
+            if (!supabaseClient) {
+                alert('Supabase не инициализирован');
+                return;
+            }
+
+            const { error } = await supabaseClient
+                .from('announcements')
+                .insert([{ title: annTitle.value, content: annContent.value }]);
+
+            if (error) {
+                console.error('Insert error:', error);
+                statusMsg.textContent = 'Ошибка: ' + error.message;
+                statusMsg.style.color = '#e53e3e';
+            } else {
+                statusMsg.textContent = 'Объявление опубликовано!';
+                statusMsg.style.color = '#3b82f6';
+                annTitle.value = '';
+                annContent.value = '';
+                loadAnnouncements();
+            }
+        }
+
+        async function loadAnnouncements() {
+            if (!supabaseClient) return;
+
+            const { data, error } = await supabaseClient
+                .from('announcements')
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                console.error(error);
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                announcementArea.innerHTML = '';
+                return;
+            }
+
+            const latest = data[0];
+            announcementArea.innerHTML = `
+                <div class="announcement-block">
+                    <h2>${latest.title}</h2>
+                    <p>${latest.content}</p>
+                    <a href="#">Подробнее</a>
+                </div>
+            `;
+        }
+
+        window.addEventListener('load', loadAnnouncements);
+    </script>
+
+</body>
+</html>
